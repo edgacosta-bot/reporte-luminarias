@@ -4701,7 +4701,7 @@ const { data, error } =
                 addCell(row, sinResidenteRegistrado
                     ? `${inmuebleLabel} · Sin residente registrado`
                     : `${text(p.residente)} · ${inmuebleLabel}`);
-                addCell(row, `${text(p.concepto)}${p.obligaciones ? " | " + p.obligaciones : (p.periodo_mes && p.periodo_anio ? ` | ${p.periodo_mes}/${p.periodo_anio}` : "")}`);
+                addCell(row, p.obligaciones ? text(p.obligaciones) : `${text(p.concepto)}${p.periodo_mes && p.periodo_anio ? ` | ${p.periodo_mes}/${p.periodo_anio}` : ""}`);
                 addCell(row, money(p.monto));
                 addCell(row, p.metodo_pago);
                 addCell(row, p.referencia);
