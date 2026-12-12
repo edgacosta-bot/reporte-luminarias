@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>Registrar trabajador administrativo | SIGVIC</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="auth.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: white; display: flex; align-items: center; justify-content: center;
+    }
+    .card {
+      background: #111827; padding: 25px; border-radius: 20px;
+      width: 90%; max-width: 420px; box-shadow: 0 12px 30px rgba(0,0,0,.25);
+    }
+    .logo { display: block; width: 76px; height: 76px; object-fit: contain; margin: 0 auto 12px; }
+    h2 { text-align: center; margin: 8px 0 10px; }
+    .descripcion { color: #9ca3af; font-size: 13px; line-height: 1.45; text-align: center; margin-bottom: 20px; }
+    label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: 600; color: #d1d5db; }
+    input, select {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #374151;
+      background: #1f2937; color: white; font-size: 15px;
+    }
+    input:focus, select:focus { outline: 2px solid #3b82f6; border-color: transparent; }
+    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+    button {
+      width: 100%; padding: 14px; margin-top: 20px; border: 0; border-radius: 12px;
+      background: #2563eb; color: white; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .mensaje { margin-top: 14px; text-align: center; font-size: 14px; line-height: 1.5; }
+    .error { color: #f87171; }
+    .ok { color: #34d399; }
+    .nota { margin-top: 14px; color: #9ca3af; font-size: 12px; line-height: 1.4; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img src="icono-512.png" class="logo" alt="SIGVIC">
+    <h2>Registrar trabajador</h2>
+    <div class="descripcion">
+      Alta de personal administrativo y operativo del fraccionamiento.
+    </div>
+
+    <form id="formTrabajador" autocomplete="off">
+      <label for="nombre">Nombre del trabajador *</label>
+      <input type="text" id="nombre" maxlength="150" placeholder="Nombre completo" required>
+
+      <label for="area_adscripcion">Área de adscripción *</label>
+      <select id="area_adscripcion" required>
+        <option value="">Selecciona el área</option>
+        <option value="Casa Club">Casa Club</option>
+        <option value="Jardinería">Jardinería</option>
+        <option value="Canchas deportivas">Canchas deportivas</option>
+        <option value="Servicios generales">Servicios generales</option>
+      </select>
+
+      <label for="puesto">Puesto (opcional)</label>
+      <input type="text" id="puesto" maxlength="120" placeholder="Puesto o función">
+
+      <label for="telefono">Teléfono (opcional)</label>
+      <input type="tel" id="telefono" maxlength="30" inputmode="tel" placeholder="Número de contacto">
+
+      <label for="fecha_inicio">Inicio de vigencia</label>
+      <input type="date" id="fecha_inicio">
+
+      <label for="fecha_fin">Fin de vigencia</label>
+      <input type="date" id="fecha_fin">
+
+      <button type="submit" id="btnRegistrar">Registrar trabajador</button>
+    </form>
+
+    <div id="mensaje" class="mensaje" role="status" aria-live="polite"></div>
+    <div class="nota">Los campos marcados con * son obligatorios. El código QR se genera automáticamente al registrar al trabajador.</div>
+  </main>
+
+  <script>
+    const form = document.getElementById('formTrabajador');
+    const btn = document.getElementById('btnRegistrar');
+    const mensaje = document.getElementById('mensaje');
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await protegerPagina(['administracion']);
+      } catch (error) {
+        console.error('Error verificando permisos:', error);
+      }
+    });
+
+    form.addEventListener('submit', registrarTrabajador);
+
+    async function registrarTrabajador(event) {
+      event.preventDefault();
+      mensaje.className = 'mensaje';
+      mensaje.textContent = '';
+
+      const nombre = document.getElementById('nombre').value.trim();
+      const area_adscripcion = document.getElementById('area_adscripcion').value;
+      const puesto = document.getElementById('puesto').value.trim();
+      const telefono = document.getElementById('telefono').value.trim();
+      const fecha_inicio = document.getElementById('fecha_inicio').value || null;
+      const fecha_fin = document.getElementById('fecha_fin').value || null;
+
+      if (!nombre || !area_adscripcion) {
+        mostrarMensaje('Completa el nombre y el área de adscripción.', 'error');
+        return;
+      }
+      if (fecha_inicio && fecha_fin && fecha_fin < fecha_inicio) {
+        mostrarMensaje('La fecha de término no puede ser anterior a la fecha de inicio.', 'error');
+        return;
+      }
+
+      if (!window.supabaseClient) {
+        mostrarMensaje('No se pudo inicializar la conexión con SIGVIC.', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Registrando...';
+
+      try {
+        const { data, error } = await supabaseClient.rpc('registrar_trabajador_administracion', {
+          p_nombre: nombre,
+          p_area_adscripcion: area_adscripcion,
+          p_telefono: telefono || null,
+          p_puesto: puesto || null,
+          p_fecha_inicio: fecha_inicio,
+          p_fecha_fin: fecha_fin
+        });
+
+        if (error) throw error;
+        if (!data || data.ok !== true) {
+          throw new Error(data?.mensaje || 'No fue posible registrar al trabajador.');
+        }
+
+        mostrarMensaje(
+          `✅ Trabajador registrado correctamente.<br><b>${escaparHTML(data.nombre || nombre)}</b><br>${escaparHTML(data.area_adscripcion || area_adscripcion)}<br><span style="font-size:12px">Ya puedes generar su credencial QR desde el módulo correspondiente.</span>`,
+          'ok', true
+        );
+        form.reset();
+      } catch (error) {
+        console.error('Error registrando trabajador administrativo:', error);
+        mostrarMensaje(error.message || 'Error al registrar al trabajador.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Registrar trabajador';
+      }
+    }
+
+    function mostrarMensaje(texto, tipo, permiteHTML = false) {
+      mensaje.className = `mensaje ${tipo}`;
+      if (permiteHTML) mensaje.innerHTML = texto;
+      else mensaje.textContent = texto;
+    }
+
+    function escaparHTML(valor) {
+      return String(valor).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+    }
+  </script>
+</body>
+</html>
