@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>QR Trabajadores Administrativos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;min-height:100vh;padding:20px 0}
+.card{background:#111827;padding:20px;border-radius:20px;width:92%;max-width:480px;margin:0 auto;text-align:center}
+.logo{width:80px;margin-bottom:8px}
+.descripcion{font-size:13px;color:#9ca3af;line-height:1.45;margin-bottom:16px}
+select,input[type=date]{width:100%;padding:12px;margin:6px 0 10px;border-radius:10px;border:1px solid #374151;background:#1f2937;color:#fff}
+.label{display:block;text-align:left;font-size:12px;color:#9ca3af;margin:8px 0 3px}
+.area-bloque{margin-top:12px;text-align:left}
+.area-header{background:#1e293b;padding:12px;border-radius:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:bold}
+.area-contenido{display:none;margin-top:8px}
+.trabajador-item{background:#1f2937;padding:12px;border-radius:10px;margin-top:8px;cursor:pointer;text-align:left}
+.trabajador-item:active{background:#334155}
+.trabajador-item small{display:block;color:#9ca3af;margin-top:4px}
+#qr{margin-top:18px}
+#qr canvas{max-width:100%;height:auto!important;background:#fff;padding:10px;border-radius:8px}
+.nombre{margin-top:12px;font-weight:bold}
+.detalle{font-size:13px;color:#cbd5e1;margin-top:5px;line-height:1.5}
+button{margin-top:12px;padding:12px;border:0;border-radius:10px;background:#25D366;color:#fff;cursor:pointer;width:100%;font-weight:bold}
+button:disabled{opacity:.6;cursor:not-allowed}
+#btnWA{display:none}
+#mensaje{font-size:13px;margin-top:12px;line-height:1.45}
+.estado{padding:10px;border-radius:10px;margin-top:10px;font-size:13px}
+.estado.ok{background:#064e3b;color:#d1fae5}
+.estado.warn{background:#78350f;color:#fef3c7}
+.estado.error{background:#7f1d1d;color:#fee2e2}
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="icono-512.png" class="logo" alt="SIGVIC">
+  <h2>🪪 QR Trabajadores Administrativos</h2>
+  <div class="descripcion">Selecciona un trabajador para generar su credencial de acceso.</div>
+
+  <select id="filtroArea">
+    <option value="">Todas las áreas de adscripción</option>
+  </select>
+  <div id="listaTrabajadores"></div>
+
+  <div id="panelSeleccion" style="display:none">
+    <div class="label">Fecha de inicio de vigencia</div>
+    <input type="date" id="fechaInicio">
+    <div class="label">Fecha de término de vigencia</div>
+    <input type="date" id="fechaFin">
+    <button id="btnGuardarVigencia" style="background:#2563eb">Guardar vigencia</button>
+    <div id="qr"></div>
+    <div class="nombre" id="nombre"></div>
+    <div class="detalle" id="detalle"></div>
+    <div id="estadoAcceso"></div>
+    <button id="btnWA">📲 Enviar credencial por WhatsApp</button>
+  </div>
+  <div id="mensaje"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script>
+let trabajadores = [];
+let trabajadorSeleccionado = null;
+
+const $ = id => document.getElementById(id);
+const areasBase = ["Casa Club","Jardinería","Canchas deportivas","Servicios generales"];
+
+window.addEventListener("DOMContentLoaded", async () => {
+  try {
+    await protegerPagina(["admin","administracion"]);
+    await cargarTrabajadores();
+  } catch (error) {
+    console.error(error);
+    mostrarMensaje("No fue posible validar el acceso o cargar los trabajadores.", "error");
+  }
+});
+
+function mostrarMensaje(texto, tipo="") {
+  $("mensaje").textContent = texto;
+  $("mensaje").style.color = tipo === "error" ? "#fca5a5" : tipo === "ok" ? "#6ee7b7" : "#cbd5e1";
+}
+
+async function cargarTrabajadores() {
+  mostrarMensaje("Cargando trabajadores...");
+  const {data,error} = await supabaseClient.rpc("obtener_trabajadores_administracion");
+  if(error) throw error;
+  trabajadores = (data || []).filter(t => t.visible === true);
+  cargarFiltro();
+  renderTrabajadores();
+  mostrarMensaje(trabajadores.length ? "" : "No hay trabajadores administrativos registrados.");
+}
+
+function cargarFiltro() {
+  const select = $("filtroArea");
+  const areas = [...new Set([...areasBase,...trabajadores.map(t=>t.area_adscripcion).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,"es"));
+  select.innerHTML = '<option value="">Todas las áreas de adscripción</option>';
+  areas.forEach(area=>{
+    const op=document.createElement("option");
+    op.value=area; op.textContent=area; select.appendChild(op);
+  });
+}
+
+function toggleArea(id, header) {
+  const contenido=$(id), flecha=header.querySelector(".flecha");
+  const abierto=contenido.style.display==="block";
+  contenido.style.display=abierto?"none":"block";
+  flecha.textContent=abierto?"▼":"▲";
+}
+
+function renderTrabajadores() {
+  const contenedor=$("listaTrabajadores");
+  contenedor.innerHTML="";
+  const filtro=$("filtroArea").value;
+  const filtrados=trabajadores.filter(t=>t.activo && (!filtro || t.area_adscripcion===filtro));
+  if(!filtrados.length) {
+    contenedor.textContent="No hay trabajadores activos en esta área.";
+    return;
+  }
+  const grupos={};
+  filtrados.forEach(t=>{
+    const area=t.area_adscripcion || "Sin área";
+    (grupos[area] ||= []).push(t);
+  });
+  Object.keys(grupos).sort((a,b)=>a.localeCompare(b,"es")).forEach((area,i)=>{
+    const id=`area_${i}`;
+    const bloque=document.createElement("div");
+    bloque.className="area-bloque";
+    const header=document.createElement("div");
+    header.className="area-header";
+    header.innerHTML=`<span>${escapeHtml(area)} (${grupos[area].length})</span><span class="flecha">▼</span>`;
+    header.addEventListener("click",()=>toggleArea(id,header));
+    const contenido=document.createElement("div");
+    contenido.className="area-contenido"; contenido.id=id;
+    grupos[area].sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||"","es")).forEach(t=>{
+      const item=document.createElement("div");
+      item.className="trabajador-item";
+      const nombre=document.createElement("strong"); nombre.textContent=t.nombre;
+      const sub=document.createElement("small"); sub.textContent=[t.puesto,t.telefono].filter(Boolean).join(" · ") || "Sin puesto registrado";
+      item.append(nombre,sub);
+      item.addEventListener("click",()=>seleccionarTrabajador(t));
+      contenido.appendChild(item);
+    });
+    bloque.append(header,contenido); contenedor.appendChild(bloque);
+  });
+}
+
+function seleccionarTrabajador(t) {
+  trabajadorSeleccionado=t;
+  $("panelSeleccion").style.display="block";
+  $("fechaInicio").value=t.fecha_inicio||"";
+  $("fechaFin").value=t.fecha_fin||"";
+  $("qr").innerHTML="";
+  $("nombre").textContent=t.nombre;
+  $("detalle").textContent=[t.area_adscripcion,t.puesto,t.telefono].filter(Boolean).join(" · ");
+  $("estadoAcceso").className="estado";
+  const hoy=new Date().toLocaleDateString("sv-SE");
+  let estado="Vigencia sin restricciones de fecha";
+  let clase="ok";
+  if(!t.activo){estado="Trabajador inactivo";clase="error";}
+  else if(t.fecha_inicio && hoy<t.fecha_inicio){estado="La vigencia aún no inicia";clase="warn";}
+  else if(t.fecha_fin && hoy>t.fecha_fin){estado="La vigencia ha vencido";clase="error";}
+  $("estadoAcceso").className=`estado ${clase}`;
+  $("estadoAcceso").textContent=estado;
+  const url=`${window.location.origin}/credencial_trabajador_administracion.html?qr=${encodeURIComponent(t.qr_codigo)}`;
+  QRCode.toCanvas(url,{width:200,margin:1},(err,canvas)=>{
+    if(err){console.error(err);mostrarMensaje("No fue posible generar el QR.","error");return;}
+    $("qr").appendChild(canvas);
+  });
+  $("btnWA").style.display="block";
+  mostrarMensaje("");
+}
+
+$("filtroArea").addEventListener("change",renderTrabajadores);
+
+$("btnGuardarVigencia").addEventListener("click",async()=>{
+  if(!trabajadorSeleccionado)return;
+  const inicio=$("fechaInicio").value||null;
+  const fin=$("fechaFin").value||null;
+  if(inicio && fin && fin<inicio){mostrarMensaje("La fecha de término no puede ser anterior al inicio.","error");return;}
+  const btn=$("btnGuardarVigencia");btn.disabled=true;btn.textContent="Guardando...";
+  try{
+    const {data,error}=await supabaseClient.rpc("actualizar_vigencia_trabajador_administracion",{
+      p_trabajador_id:trabajadorSeleccionado.id,p_fecha_inicio:inicio,p_fecha_fin:fin
+    });
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.mensaje||"No fue posible actualizar la vigencia.");
+    trabajadorSeleccionado.fecha_inicio=inicio;
+    trabajadorSeleccionado.fecha_fin=fin;
+    mostrarMensaje(data.mensaje||"Vigencia actualizada.","ok");
+    seleccionarTrabajador(trabajadorSeleccionado);
+  }catch(e){console.error(e);mostrarMensaje(e.message||"Error al actualizar vigencia.","error");}
+  finally{btn.disabled=false;btn.textContent="Guardar vigencia";}
+});
+
+$("btnWA").addEventListener("click",()=>{
+  if(!trabajadorSeleccionado)return;
+  const t=trabajadorSeleccionado;
+  const link=`${window.location.origin}/credencial_trabajador_administracion.html?qr=${encodeURIComponent(t.qr_codigo)}`;
+  const mensaje=`🪪 Credencial de trabajador administrativo\n\nNombre: ${t.nombre}\nÁrea: ${t.area_adscripcion}${t.puesto?`\nPuesto: ${t.puesto}`:""}\n\nPresenta este código en caseta:\n${link}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(mensaje)}`,"_blank");
+});
+
+function escapeHtml(valor){
+  return String(valor??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
+}
+</script>
+</body>
+</html>
