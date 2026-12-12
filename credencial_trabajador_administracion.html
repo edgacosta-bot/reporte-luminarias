@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Credencial trabajador administrativo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:22px 12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f172a,#1e293b);font-family:Arial,sans-serif;color:#fff}
+.credencial{width:100%;max-width:390px;background:#111827;border:1px solid #334155;border-radius:22px;padding:24px;text-align:center;box-shadow:0 18px 45px rgba(0,0,0,.3)}
+.logo{width:76px;height:76px;object-fit:contain;margin-bottom:8px}
+h1{font-size:21px;margin:8px 0 5px}
+.subtitulo{font-size:13px;color:#9ca3af;margin-bottom:20px}
+.etiqueta{font-size:11px;letter-spacing:1.4px;color:#94a3b8;font-weight:bold;margin:16px 0 8px}
+#qr{background:#fff;display:inline-flex;padding:12px;border-radius:12px;min-width:224px;min-height:224px;align-items:center;justify-content:center}
+#qr canvas{max-width:100%;height:auto!important}
+#estado{font-size:14px;line-height:1.5;margin-top:16px;color:#cbd5e1}
+.pie{font-size:11px;color:#64748b;margin-top:20px;line-height:1.5}
+.error{color:#fca5a5}
+@media print{
+ body{background:#fff;color:#111827;padding:0}
+ .credencial{box-shadow:none;border:1px solid #cbd5e1;background:#fff;color:#111827}
+ .subtitulo,.etiqueta,.pie,#estado{color:#475569}
+}
+</style>
+</head>
+<body>
+<main class="credencial">
+  <img src="icono-512.png" class="logo" alt="Villas de la Concepción">
+  <h1>Credencial de acceso</h1>
+  <div class="subtitulo">Trabajador administrativo</div>
+  <div class="etiqueta">CÓDIGO QR DE ACCESO</div>
+  <div id="qr"></div>
+  <div id="estado">Preparando código de acceso...</div>
+  <div class="pie">Villas de la Concepción · SIGVIC<br>Presenta este código en la caseta de vigilancia.</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script>
+(() => {
+  const qrCodigo = new URLSearchParams(window.location.search).get("qr");
+  const qrContenedor = document.getElementById("qr");
+  const estado = document.getElementById("estado");
+
+  if (!qrCodigo || !qrCodigo.trim()) {
+    estado.textContent = "No se recibió un código de trabajador válido.";
+    estado.classList.add("error");
+    return;
+  }
+
+  const urlAcceso = `${window.location.origin}/acceso_trabajador_administracion.html?qr=${encodeURIComponent(qrCodigo)}`;
+
+  QRCode.toCanvas(urlAcceso, {width:200, margin:1, errorCorrectionLevel:"M"}, (error, canvas) => {
+    if (error) {
+      console.error("Error generando credencial QR:", error);
+      estado.textContent = "No fue posible generar el código QR.";
+      estado.classList.add("error");
+      return;
+    }
+    qrContenedor.appendChild(canvas);
+    estado.textContent = "Código listo para presentarse en caseta.";
+  });
+})();
+</script>
+</body>
+</html>
