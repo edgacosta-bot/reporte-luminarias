@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Acceso - Trabajador Administrativo</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:22px 0;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff}
+.card{width:92%;max-width:420px;background:#111827;border-radius:20px;padding:24px;text-align:center;box-shadow:0 18px 45px #0005}
+.logo{width:76px;margin-bottom:8px}
+h2{font-size:21px;margin:8px 0 10px}
+.sub{font-size:13px;color:#9ca3af;line-height:1.5;margin-bottom:18px}
+input{width:100%;padding:14px;border:1px solid #374151;border-radius:10px;background:#1f2937;color:#fff;font-size:18px;text-align:center;letter-spacing:5px}
+button{width:100%;padding:14px;border:0;border-radius:10px;margin-top:14px;font-weight:bold;font-size:15px;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+.primary{background:#2563eb;color:white}
+.entrada{background:#16a34a;color:white}
+.salida{background:#d97706;color:white}
+.salir{background:#374151;color:white}
+.datos{display:none;margin-top:18px;padding:16px;background:#1f2937;border-radius:12px;text-align:left}
+.nombre{font-size:18px;font-weight:bold;text-align:center}
+.detalle{font-size:14px;color:#cbd5e1;text-align:center;margin-top:7px;line-height:1.5}
+.estado{font-size:13px;line-height:1.5;padding:11px;border-radius:10px;margin-top:14px}
+.info{background:#1e3a8a;color:#dbeafe}
+.warn{background:#78350f;color:#fef3c7}
+.error{background:#7f1d1d;color:#fee2e2}
+.success{background:#064e3b;color:#d1fae5}
+#mensaje{font-size:13px;line-height:1.5;margin-top:14px;white-space:pre-line}
+#exito{display:none}
+#panelPin{display:block}
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="icono-512.png" class="logo" alt="SIGVIC">
+  <h2>Acceso de trabajador administrativo</h2>
+  <div class="sub">El vigilante debe validar su PIN para consultar la credencial y registrar el movimiento de entrada o salida.</div>
+
+  <div id="panelPin">
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN del vigilante" aria-label="PIN del vigilante">
+    <button id="btnValidar" class="primary">Validar PIN</button>
+  </div>
+
+  <div id="datos" class="datos">
+    <div class="nombre" id="nombre"></div>
+    <div class="detalle" id="detalle"></div>
+    <div id="estadoTrabajador" class="estado info"></div>
+    <button id="btnRegistrar" style="display:none"></button>
+  </div>
+
+  <div id="exito">
+    <div class="estado success" id="mensajeExito"></div>
+    <button id="btnSalir" class="salir">SALIR</button>
+  </div>
+
+  <div id="mensaje" role="status"></div>
+</div>
+
+<script>
+let qrCodigo = "";
+let trabajador = null;
+let pinVigilante = "";
+let accesoAbiertoId = null;
+let tipoAccion = null;
+
+const $ = id => document.getElementById(id);
+
+function mostrarMensaje(texto, tipo="") {
+  $("mensaje").textContent = texto || "";
+  $("mensaje").className = tipo;
+}
+
+function bloquearBoton(boton, texto) {
+  boton.disabled = true;
+  boton.dataset.textoOriginal = boton.textContent;
+  boton.textContent = texto;
+}
+function restaurarBoton(boton) {
+  boton.disabled = false;
+  boton.textContent = boton.dataset.textoOriginal || boton.textContent;
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  const params = new URLSearchParams(window.location.search);
+  qrCodigo = params.get("qr") || "";
+  if (!qrCodigo) {
+    $("panelPin").style.display = "none";
+    mostrarMensaje("No se recibió un código QR válido.", "error");
+    return;
+  }
+  $("pin").focus();
+});
+
+$("pin").addEventListener("keydown", e => {
+  if (e.key === "Enter") validarPin();
+});
+
+$("btnValidar").addEventListener("click", validarPin);
+
+async function validarPin() {
+  const pin = $("pin").value.trim();
+  if (!pin) {
+    mostrarMensaje("Introduce el PIN del vigilante.", "error");
+    $("pin").focus();
+    return;
+  }
+
+  const boton = $("btnValidar");
+  bloquearBoton(boton, "Validando...");
+  mostrarMensaje("");
+
+  try {
+    const { data, error } = await supabaseClient.rpc(
+      "validar_qr_y_pin_trabajador_administracion",
+      { p_qr: qrCodigo, p_pin: pin }
+    );
+    if (error) throw error;
+    if (!data || !data.length) {
+      throw new Error("PIN incorrecto o código QR no válido.");
+    }
+
+    trabajador = data[0];
+    pinVigilante = pin; // Se conserva únicamente en memoria durante esta página.
+    accesoAbiertoId = trabajador.acceso_abierto_id || null;
+    tipoAccion = accesoAbiertoId ? "salida" : "entrada";
+
+    $("nombre").textContent = trabajador.nombre || "";
+    $("detalle").textContent = [trabajador.area_adscripcion, trabajador.puesto].filter(Boolean).join(" · ");
+    $("datos").style.display = "block";
+
+    const estado = $("estadoTrabajador");
+    const vigente = trabajador.vigencia_valida === true;
+    const activo = trabajador.activo === true;
+
+    if (tipoAccion === "entrada" && !activo) {
+      estado.className = "estado error";
+      estado.textContent = "Trabajador inactivo. No se puede registrar la entrada.";
+      $("btnRegistrar").style.display = "none";
+    } else if (tipoAccion === "entrada" && !vigente) {
+      estado.className = "estado warn";
+      estado.textContent = "La vigencia del trabajador no está habilitada. No se puede registrar la entrada.";
+      $("btnRegistrar").style.display = "none";
+    } else {
+      estado.className = "estado info";
+      estado.textContent = tipoAccion === "salida"
+        ? "Se detectó una entrada pendiente. Puede registrar la salida."
+        : "Trabajador activo y con vigencia válida. Puede registrar la entrada.";
+      const btn = $("btnRegistrar");
+      btn.style.display = "block";
+      btn.className = tipoAccion === "salida" ? "salida" : "entrada";
+      btn.textContent = tipoAccion === "salida" ? "Registrar salida" : "Registrar entrada";
+    }
+
+    $("panelPin").style.display = "none";
+    mostrarMensaje("");
+  } catch (e) {
+    console.error("Error validando acceso administrativo:", e);
+    mostrarMensaje(e.message || "No fue posible validar el acceso.", "error");
+  } finally {
+    restaurarBoton(boton);
+  }
+}
+
+$("btnRegistrar").addEventListener("click", registrarMovimiento);
+
+async function registrarMovimiento() {
+  if (!trabajador || !pinVigilante || !tipoAccion) return;
+
+  const boton = $("btnRegistrar");
+  bloquearBoton(boton, "Registrando...");
+  mostrarMensaje("");
+
+  try {
+    let data, error;
+
+    if (tipoAccion === "entrada") {
+      ({ data, error } = await supabaseClient.rpc(
+        "registrar_entrada_trabajador_administracion",
+        {
+          p_trabajador_id: trabajador.trabajador_id,
+          p_pin: pinVigilante
+        }
+      ));
+    } else {
+      ({ data, error } = await supabaseClient.rpc(
+        "registrar_salida_trabajador_administracion",
+        {
+          p_acceso_id: accesoAbiertoId,
+          p_pin: pinVigilante
+        }
+      ));
+    }
+
+    if (error) throw error;
+    if (!data || data.ok !== true) {
+      throw new Error(data?.mensaje || "No fue posible registrar el movimiento.");
+    }
+
+    $("datos").style.display = "none";
+    $("panelPin").style.display = "none";
+    $("exito").style.display = "block";
+    $("mensajeExito").textContent =
+      (tipoAccion === "entrada" ? "ENTRADA REGISTRADA" : "SALIDA REGISTRADA") +
+      "\n\n" + (trabajador.nombre || "") +
+      "\n" + (trabajador.area_adscripcion || "") +
+      (data.fecha ? "\n" + data.fecha : "");
+    mostrarMensaje("");
+    pinVigilante = "";
+  } catch (e) {
+    console.error("Error registrando movimiento administrativo:", e);
+    mostrarMensaje(e.message || "Ocurrió un error al registrar el movimiento.", "error");
+    restaurarBoton(boton);
+  }
+}
+
+$("btnSalir").addEventListener("click", () => {
+  window.close();
+});
+</script>
+</body>
+</html>
