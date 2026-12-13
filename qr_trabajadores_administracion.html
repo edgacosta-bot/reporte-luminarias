@@ -13,7 +13,7 @@ body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f
 .card{background:#111827;padding:20px;border-radius:20px;width:92%;max-width:480px;margin:0 auto;text-align:center}
 .logo{width:80px;margin-bottom:8px}
 .descripcion{font-size:13px;color:#9ca3af;line-height:1.45;margin-bottom:16px}
-select,input[type=date]{width:100%;padding:12px;margin:6px 0 10px;border-radius:10px;border:1px solid #374151;background:#1f2937;color:#fff}
+select,input[type=date],input[type=time]{width:100%;padding:12px;margin:6px 0 10px;border-radius:10px;border:1px solid #374151;background:#1f2937;color:#fff}
 .label{display:block;text-align:left;font-size:12px;color:#9ca3af;margin:8px 0 3px}
 .area-bloque{margin-top:12px;text-align:left}
 .area-header{background:#1e293b;padding:12px;border-radius:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:bold}
@@ -33,6 +33,17 @@ button:disabled{opacity:.6;cursor:not-allowed}
 .estado.ok{background:#064e3b;color:#d1fae5}
 .estado.warn{background:#78350f;color:#fef3c7}
 .estado.error{background:#7f1d1d;color:#fee2e2}
+.horarios-panel{margin-top:18px;padding:14px;background:#1f2937;border:1px solid #374151;border-radius:12px;text-align:left}
+.horarios-panel h3{margin:0 0 6px;font-size:16px}
+.horarios-ayuda{font-size:12px;color:#9ca3af;line-height:1.45;margin-bottom:12px}
+.dia-horario{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #374151}
+.dia-nombre{font-size:13px;font-weight:bold}
+.dia-horario label{font-size:11px;color:#9ca3af;display:block;margin-bottom:3px}
+.dia-horario input[type=time]{margin:0;padding:9px;min-width:0}
+.dia-habilitado{display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1}
+.dia-habilitado input{accent-color:#2563eb}
+#btnGuardarHorarios{background:#0f766e}
+@media(max-width:380px){.dia-horario{grid-template-columns:1fr 1fr}.dia-habilitado{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -52,6 +63,14 @@ button:disabled{opacity:.6;cursor:not-allowed}
     <div class="label">Fecha de término de vigencia</div>
     <input type="date" id="fechaFin">
     <button id="btnGuardarVigencia" style="background:#2563eb">Guardar vigencia</button>
+
+    <section class="horarios-panel" aria-labelledby="tituloHorarios">
+      <h3 id="tituloHorarios">Horario laboral</h3>
+      <div class="horarios-ayuda">Configura los días y horas en que este trabajador puede registrar su entrada. La hora de término ya se considera fuera de horario. Los cambios no modifican su código QR.</div>
+      <div id="editorHorarios"><div class="estado">Selecciona un trabajador para consultar sus horarios.</div></div>
+      <button id="btnGuardarHorarios">Guardar horario laboral</button>
+    </section>
+
     <div id="qr"></div>
     <div class="nombre" id="nombre"></div>
     <div class="detalle" id="detalle"></div>
@@ -65,6 +84,17 @@ button:disabled{opacity:.6;cursor:not-allowed}
 <script>
 let trabajadores = [];
 let trabajadorSeleccionado = null;
+let horariosActuales = [];
+let solicitudHorarios = 0;
+const diasSemana = [
+  {dia:1,nombre:"Lunes"},
+  {dia:2,nombre:"Martes"},
+  {dia:3,nombre:"Miércoles"},
+  {dia:4,nombre:"Jueves"},
+  {dia:5,nombre:"Viernes"},
+  {dia:6,nombre:"Sábado"},
+  {dia:7,nombre:"Domingo"}
+];
 
 const $ = id => document.getElementById(id);
 const areasBase = ["Casa Club","Jardinería","Canchas deportivas","Servicios generales"];
@@ -150,6 +180,7 @@ function renderTrabajadores() {
 
 function seleccionarTrabajador(t) {
   trabajadorSeleccionado=t;
+  cargarHorarios(t.id);
   $("panelSeleccion").style.display="block";
   $("fechaInicio").value=t.fecha_inicio||"";
   $("fechaFin").value=t.fecha_fin||"";
@@ -173,6 +204,138 @@ function seleccionarTrabajador(t) {
   $("btnWA").style.display="block";
   mostrarMensaje("");
 }
+
+
+async function cargarHorarios(trabajadorId) {
+  const solicitud = ++solicitudHorarios;
+  const editor = $("editorHorarios");
+  editor.textContent = "Consultando horarios...";
+  $("btnGuardarHorarios").disabled = true;
+  try {
+    const {data,error} = await supabaseClient.rpc(
+      "consultar_horarios_trabajador_administracion",
+      {p_trabajador_id:trabajadorId}
+    );
+    if(error) throw error;
+    if(solicitud !== solicitudHorarios || trabajadorSeleccionado?.id !== trabajadorId) return;
+    const porDia = new Map((data || []).map(h => [Number(h.dia_semana),h]));
+    horariosActuales = diasSemana.map(d => {
+      const h = porDia.get(d.dia) || {};
+      return {
+        dia_semana:d.dia,
+        hora_inicio:(h.hora_inicio || (d.dia === 6 ? "09:00:00" : "08:00:00")).slice(0,5),
+        hora_fin:(h.hora_fin || (d.dia === 6 ? "14:00:00" : "18:00:00")).slice(0,5),
+        habilitado: h.habilitado === undefined ? d.dia !== 7 : h.habilitado === true
+      };
+    });
+    renderEditorHorarios();
+    if(!data || data.length !== 7) {
+      mostrarMensaje("Este trabajador no tiene los siete horarios registrados. Revisa el alta o configura y guarda los siete días.","warn");
+    }
+  } catch(e) {
+    console.error(e);
+    if(solicitud === solicitudHorarios) {
+      editor.textContent = "No fue posible consultar los horarios. Vuelve a seleccionar al trabajador.";
+      mostrarMensaje(e.message || "Error al consultar horarios.","error");
+    }
+  } finally {
+    if(solicitud === solicitudHorarios) $("btnGuardarHorarios").disabled = false;
+  }
+}
+
+function renderEditorHorarios() {
+  const editor = $("editorHorarios");
+  editor.innerHTML = "";
+  diasSemana.forEach(d => {
+    const h = horariosActuales.find(x => x.dia_semana === d.dia);
+    const fila = document.createElement("div");
+    fila.className = "dia-horario";
+    const nombre = document.createElement("div");
+    nombre.className = "dia-nombre";
+    nombre.textContent = d.nombre;
+
+    const inicioWrap = document.createElement("div");
+    const inicioLabel = document.createElement("label");
+    inicioLabel.textContent = "Desde";
+    inicioLabel.htmlFor = `horarioInicio${d.dia}`;
+    const inicio = document.createElement("input");
+    inicio.type = "time";
+    inicio.id = inicioLabel.htmlFor;
+    inicio.value = h.hora_inicio || "";
+    inicio.disabled = !h.habilitado;
+    inicio.addEventListener("change",() => h.hora_inicio = inicio.value);
+    inicioWrap.append(inicioLabel,inicio);
+
+    const finWrap = document.createElement("div");
+    const finLabel = document.createElement("label");
+    finLabel.textContent = "Hasta";
+    finLabel.htmlFor = `horarioFin${d.dia}`;
+    const fin = document.createElement("input");
+    fin.type = "time";
+    fin.id = finLabel.htmlFor;
+    fin.value = h.hora_fin || "";
+    fin.disabled = !h.habilitado;
+    fin.addEventListener("change",() => h.hora_fin = fin.value);
+    finWrap.append(finLabel,fin);
+
+    const habilitadoWrap = document.createElement("label");
+    habilitadoWrap.className = "dia-habilitado";
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = h.habilitado;
+    check.addEventListener("change",() => {
+      h.habilitado = check.checked;
+      inicio.disabled = fin.disabled = !h.habilitado;
+      if(!h.habilitado) h.hora_inicio = h.hora_fin = null;
+      else {
+        h.hora_inicio ||= d.dia === 6 ? "09:00" : "08:00";
+        h.hora_fin ||= d.dia === 6 ? "14:00" : "18:00";
+        inicio.value = h.hora_inicio;
+        fin.value = h.hora_fin;
+      }
+    });
+    const texto = document.createElement("span");
+    texto.textContent = "Habilitado";
+    habilitadoWrap.append(check,texto);
+    fila.append(nombre,inicioWrap,finWrap,habilitadoWrap);
+    editor.appendChild(fila);
+  });
+}
+
+$("btnGuardarHorarios").addEventListener("click",async()=>{
+  if(!trabajadorSeleccionado) return;
+  const btn = $("btnGuardarHorarios");
+  const payload = horariosActuales.map(h => ({
+    dia_semana:h.dia_semana,
+    hora_inicio:h.habilitado ? h.hora_inicio : null,
+    hora_fin:h.habilitado ? h.hora_fin : null,
+    habilitado:h.habilitado
+  }));
+  for(const h of payload) {
+    if(h.habilitado && (!h.hora_inicio || !h.hora_fin || h.hora_inicio >= h.hora_fin)) {
+      mostrarMensaje(`Revisa el horario del día ${diasSemana[h.dia_semana-1].nombre}: la hora inicial debe ser anterior a la final.`,"error");
+      return;
+    }
+  }
+  btn.disabled = true;
+  btn.textContent = "Guardando...";
+  try {
+    const {data,error} = await supabaseClient.rpc(
+      "actualizar_horarios_trabajador_administracion",
+      {p_trabajador_id:trabajadorSeleccionado.id,p_horarios:payload}
+    );
+    if(error) throw error;
+    if(!data?.ok) throw new Error(data?.mensaje || "No fue posible guardar los horarios.");
+    mostrarMensaje(data.mensaje || "Horarios actualizados correctamente.","ok");
+    await cargarHorarios(trabajadorSeleccionado.id);
+  } catch(e) {
+    console.error(e);
+    mostrarMensaje(e.message || "Error al guardar los horarios.","error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Guardar horario laboral";
+  }
+});
 
 $("filtroArea").addEventListener("change",renderTrabajadores);
 
