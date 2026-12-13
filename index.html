@@ -437,6 +437,16 @@ body {
     <a href="trabajadores_dentro.html" class="button btn-gris">Trabajadores dentro</a>
   </div>
 
+  <!-- GESTIÓN DE PERSONAL ADMINISTRATIVO: EXCLUSIVO DEL MENÚ ADMIN -->
+  <button class="button btn-verde-dark" onclick="toggleMenu('personal_admin')">
+    <span class="icon">👥</span> Gestión de personal administrativo
+  </button>
+
+  <div id="personal_admin" class="submenu">
+    <a href="trabajadores_administracion.html" class="button btn-gris">Registrar trabajador administrativo</a>
+    <a href="qr_trabajadores_administracion.html" class="button btn-gris">Trabajadores, QR y horarios</a>
+  </div>
+
   <button class="button btn-verde-dark" onclick="toggleMenu('qr')">
     <span class="icon">🔐</span> Códigos QR
   </button>
@@ -1008,7 +1018,7 @@ if (rol === "administracion") {
   setInterval(cargarKPIs, 30000);
 }
 
- ["obras", "qr", "infra", "vig", "qr_res", "paq", "reportes", "infra_res", "aportaciones", "obras_res","paq_vig", "obras_vig", "inmobiliaria_vig", "actividades_vig", "otros_accesos", "servicios_vig", "sigvic_vig", "sigvic_admin", "amenidades"]
+ ["obras", "personal_admin", "qr", "infra", "vig", "qr_res", "paq", "reportes", "infra_res", "aportaciones", "obras_res","paq_vig", "obras_vig", "inmobiliaria_vig", "actividades_vig", "otros_accesos", "servicios_vig", "sigvic_vig", "sigvic_admin", "amenidades"]
   .forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = "none";
