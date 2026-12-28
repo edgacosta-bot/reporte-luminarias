@@ -5359,6 +5359,18 @@ const { data, error } =
  </div>
 </div>
 
+<div id="modalExitoDesincorporacion" role="dialog" aria-modal="true" aria-labelledby="tituloExitoDesincorporacion"
+ style="display:none;position:fixed;inset:0;z-index:10090;background:rgba(17,24,39,.62);padding:18px;box-sizing:border-box;align-items:center;justify-content:center;">
+ <div style="width:min(500px,100%);background:#fff;border-radius:16px;padding:28px;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center;">
+  <div aria-hidden="true" style="width:58px;height:58px;margin:0 auto 14px;border-radius:50%;background:#dcfce7;color:#15803d;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;">✓</div>
+  <h2 id="tituloExitoDesincorporacion" style="margin:0 0 12px;color:#111827;font-size:23px;">Desincorporación realizada</h2>
+  <p id="detalleExitoDesincorporacion" style="margin:0;color:#4b5563;line-height:1.6;"></p>
+  <div style="display:flex;justify-content:center;margin-top:24px;">
+   <button type="button" id="btnCerrarExitoDesincorporacion" style="min-height:42px;padding:10px 24px;border:0;border-radius:8px;background:#991b3f;color:#fff;font-weight:700;cursor:pointer;">Aceptar</button>
+  </div>
+ </div>
+</div>
+
 <script>
 (() => {
  const modal=document.getElementById("modalDesincorporarObligado");
@@ -5373,6 +5385,9 @@ const { data, error } =
  const textoConfirmar=document.getElementById("textoConfirmarDesincorporacion");
  const cancelar=document.getElementById("btnCancelarConfirmacionDesincorporacion");
  const aceptar=document.getElementById("btnAceptarConfirmacionDesincorporacion");
+ const modalExito=document.getElementById("modalExitoDesincorporacion");
+ const detalleExito=document.getElementById("detalleExitoDesincorporacion");
+ const cerrarExito=document.getElementById("btnCerrarExitoDesincorporacion");
  let items=[], elegido=null, obligaciones=[], enCurso=false;
 
  const condicion=v=>({residencia:"Residencia",lote_baldio:"Lote baldío",obra_construccion:"Obra en construcción",obra_suspendida_falta_pago:"Obra suspendida por falta de pago",obra_suspendida_otra_causa:"Obra suspendida por otras causas"}[v]||v||"Sin condición");
@@ -5450,6 +5465,8 @@ const { data, error } =
   modalConfirmar.style.display="flex";
  });
  cancelar?.addEventListener("click",()=>{if(!enCurso)modalConfirmar.style.display="none";});
+ cerrarExito?.addEventListener("click",()=>{modalExito.style.display="none";});
+ modalExito?.addEventListener("click",e=>{if(e.target===modalExito)modalExito.style.display="none";});
  aceptar?.addEventListener("click",async()=>{
   if(enCurso||!elegido)return;
   if(window.puedeOperarTesoreria!==true){mensaje.textContent="No tienes autorización para desincorporar inmuebles.";modalConfirmar.style.display="none";return;}
@@ -5460,9 +5477,13 @@ const { data, error } =
    const r=Array.isArray(data)?data[0]:data;
    if(!r)throw new Error("La función no devolvió información del resultado.");
    modalConfirmar.style.display="none";
-   resumen.innerHTML=`<strong>Desincorporación realizada correctamente.</strong><br>${r.resultado_identificador||lugar(elegido)}<br>Obligaciones archivadas: ${Number(r.obligaciones_archivadas||0)}<br>Fecha de baja: ${r.fecha_baja?new Date(r.fecha_baja).toLocaleString("es-MX"):"—"}`;
-   mensaje.textContent="El registro fue desactivado y se conservó su antecedente.";
-   await cargar(); selector.value=""; elegido=null; obligaciones=[]; motivo.value=""; continuar.disabled=true;
+   const inmueble=r.resultado_identificador||elegido.residentes?.identificador||lugar(elegido);
+   const archivadas=Number(r.obligaciones_archivadas||0);
+   detalleExito.innerHTML=`El inmueble <strong>${inmueble}</strong> fue dado de baja del régimen de aportaciones.<br><br>Se conservó el antecedente de su incorporación y no se eliminaron los datos del residente ni sus pagos.<br><br><strong>Obligaciones pendientes archivadas:</strong> ${archivadas}.`;
+   modal.style.display="none";
+   await cargar();
+   modalExito.style.display="flex";
+   cerrarExito?.focus();
   }catch(e){
    console.error("Error al desincorporar inmueble:",e); modalConfirmar.style.display="none";
    mensaje.textContent="No fue posible realizar la desincorporación: "+(e?.message||e);
