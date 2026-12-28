@@ -4864,29 +4864,32 @@ const { data, error } =
 
 
 
-<!-- CUOTAS DE RESIDENTES: concentrado financiero de solo lectura -->
+<!-- CUOTAS DE RESIDENTES: obligaciones y pagos independientes -->
 <div id="modalCuotasResidentes" role="dialog" aria-modal="true" aria-labelledby="tituloCuotasResidentes">
   <div class="cuotas-contenido">
     <h2 id="tituloCuotasResidentes" style="margin:0">Cuotas de residentes</h2>
-    <p style="color:#6b7280;margin:8px 0 0">Concentrado de obligaciones, pagos activos y periodos sin obligación generada. Esta pantalla no modifica datos financieros.</p>
-    <div class="cuotas-filtros">
+    <p style="color:#6b7280;margin:8px 0 0">Consulta diferenciada de obligaciones ordinarias, extraordinarias y pagos independientes por ajustes o diferencias. Esta pantalla no modifica datos financieros.</p>
+    <div class="cuotas-resumen" id="resumenCuotasResidentes" role="status" aria-live="polite"><div class="cuota-kpi">Consultando información<strong>—</strong></div></div>
+    <div class="cuotas-filtros" style="grid-template-columns:minmax(190px,1.4fr) minmax(130px,.7fr) minmax(150px,.9fr) minmax(150px,.9fr) auto auto">
       <div><label for="filtroTextoCuotas">Buscar</label><input id="filtroTextoCuotas" type="search" placeholder="Residente, privada, lote, folio o concepto"></div>
       <div><label for="filtroEstadoCuotas">Situación</label><select id="filtroEstadoCuotas"><option value="todos">Todas</option><option value="pagada">Pagadas</option><option value="pendiente">Pendientes</option><option value="amortizada">Amortizadas</option><option value="por_generar">Por generar</option><option value="futura">Periodos futuros</option><option value="revisar">Revisar conciliación</option></select></div>
-      <div><label for="filtroPeriodoCuotas">Periodo</label><select id="filtroPeriodoCuotas"><option value="todos">Todos los periodos</option></select></div>
+      <div><label for="filtroPeriodoCuotas">Periodo de cuota</label><select id="filtroPeriodoCuotas"><option value="todos">Todos</option></select></div>
+      <div><label for="filtroRecepcionAjustes">Mes de recepción</label><select id="filtroRecepcionAjustes"><option value="todos">Todos</option></select></div>
       <button type="button" id="btnActualizarCuotasResidentes">Actualizar</button>
       <button type="button" id="btnExportarCuotasResidentes">Exportar CSV</button>
     </div>
-    <div class="cuotas-resumen" id="resumenCuotasResidentes" role="status" aria-live="polite">
-      <div class="cuota-kpi">Registros<strong>—</strong></div>
-    </div>
-    <div class="cuotas-tabla-wrap">
-      <table id="tablaCuotasResidentes">
-        <thead><tr><th>Privada</th><th>Lote</th><th>Residente</th><th>Periodo</th><th>Concepto</th><th>Importe obligación</th><th>Estado</th><th>Pagado activo</th><th>Fecha pago</th><th>Folio(s) activo(s)</th><th>Conciliación / observación</th><th>Acción</th></tr></thead>
-        <tbody id="cuerpoCuotasResidentes"><tr><td colspan="12">Abre el concentrado para cargar los datos.</td></tr></tbody>
-      </table>
-    </div>
+
+    <h3 style="margin:22px 0 9px;color:#374151">Obligaciones ordinarias</h3>
+    <div class="cuotas-tabla-wrap"><table id="tablaCuotasOrdinarias" style="width:100%;border-collapse:collapse;min-width:1320px;font-size:12px"><thead><tr><th>Privada</th><th>Lote</th><th>Residente</th><th>Periodo</th><th>Concepto</th><th>Importe obligación</th><th>Estado</th><th>Pagado activo</th><th>Fecha pago</th><th>Folio(s) activo(s)</th><th>Conciliación / observación</th><th>Acción</th></tr></thead><tbody id="cuerpoCuotasOrdinarias"><tr><td colspan="12">Abre el concentrado para cargar los datos.</td></tr></tbody></table></div>
+
+    <h3 style="margin:24px 0 9px;color:#374151">Obligaciones extraordinarias</h3>
+    <div class="cuotas-tabla-wrap"><table id="tablaCuotasExtraordinarias" style="width:100%;border-collapse:collapse;min-width:1320px;font-size:12px"><thead><tr><th>Privada</th><th>Lote</th><th>Residente</th><th>Periodo</th><th>Concepto</th><th>Importe obligación</th><th>Estado</th><th>Pagado activo</th><th>Fecha pago</th><th>Folio(s) activo(s)</th><th>Conciliación / observación</th><th>Acción</th></tr></thead><tbody id="cuerpoCuotasExtraordinarias"><tr><td colspan="12">Abre el concentrado para cargar los datos.</td></tr></tbody></table></div>
+
+    <h3 style="margin:24px 0 9px;color:#374151">Ajustes y diferencias</h3>
+    <div class="cuotas-tabla-wrap"><table id="tablaAjustesDiferencias" style="width:100%;border-collapse:collapse;min-width:900px;font-size:12px"><thead><tr><th>Privada</th><th>Lote</th><th>Residente</th><th>Concepto</th><th>Monto</th><th>Fecha de recepción</th><th>Folio</th><th>Método de pago</th><th>Referencia</th></tr></thead><tbody id="cuerpoAjustesDiferencias"><tr><td colspan="9">Abre el concentrado para cargar los datos.</td></tr></tbody></table></div>
+
     <div class="cuotas-acciones">
-      <span style="font-size:12px;color:#6b7280;max-width:780px">“Periodos iniciados sin obligación” requieren revisión administrativa y no son adeudos registrados. “Periodos futuros por generar” son previsiones de trabajo, no deudas actuales. Los pagos cancelados no se suman a los importes pagados. Los indicadores respetan los filtros seleccionados.</span>
+      <span style="font-size:12px;color:#6b7280;max-width:920px">Las cuotas se contabilizan conforme al periodo al que corresponden, independientemente de su fecha de pago. Los ajustes y diferencias se contabilizan conforme a la fecha de recepción. El total reúne importes calculados con esos criterios temporales distintos; no representa necesariamente el dinero recibido en un mismo mes calendario. Los periodos iniciados sin obligación requieren revisión y no son adeudos registrados; los periodos futuros son previsiones, no deudas actuales. Los pagos cancelados no se suman.</span>
       <div class="cuotas-botones"><button type="button" id="btnCerrarCuotasResidentes">Cerrar</button></div>
     </div>
   </div>
@@ -4895,184 +4898,142 @@ const { data, error } =
 <script>
 (() => {
   const modal = document.getElementById("modalCuotasResidentes");
-  const tbody = document.getElementById("cuerpoCuotasResidentes");
+  const bodies = {
+    ordinaria: document.getElementById("cuerpoCuotasOrdinarias"),
+    extraordinaria: document.getElementById("cuerpoCuotasExtraordinarias"),
+    ajustes: document.getElementById("cuerpoAjustesDiferencias")
+  };
   const search = document.getElementById("filtroTextoCuotas");
   const status = document.getElementById("filtroEstadoCuotas");
   const period = document.getElementById("filtroPeriodoCuotas");
+  const receiptPeriod = document.getElementById("filtroRecepcionAjustes");
   const summary = document.getElementById("resumenCuotasResidentes");
   const openButton = document.getElementById("opcionCuotas");
-  let cache = [];
-  let loading = false;
-
+  let cache = [], adjustments = [], cuotaTypes = new Map(), loading = false;
   const money = value => value == null || value === "" ? "—" : new Intl.NumberFormat("es-MX", {style:"currency",currency:"MXN"}).format(Number(value));
-  const date = value => {
-    if (!value) return "—";
-    const p = String(value).slice(0,10).split("-");
-    return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(value);
-  };
+  const date = value => { if (!value) return "—"; const p=String(value).slice(0,10).split("-"); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:String(value); };
   const val = value => value == null || value === "" ? "—" : String(value);
   const labelPeriod = row => `${String(row.periodo_mes).padStart(2,"0")}/${row.periodo_anio}`;
   const norm = value => String(value ?? "").toLocaleLowerCase("es-MX");
+  const periodKey = (year,month) => year && month ? `${year}-${String(month).padStart(2,"0")}` : "";
+  const receiptKey = value => value ? String(value).slice(0,7) : "";
+  const monthLabel = key => { const [y,m]=key.split("-"); return `${m}/${y}`; };
 
-  function setMessage(message, colspan=12) {
-    tbody.replaceChildren();
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = colspan;
-    td.textContent = message;
-    tr.appendChild(td);
-    tbody.appendChild(tr);
+  function setMessage(body,message,colspan) {
+    body.replaceChildren(); const tr=document.createElement("tr"),td=document.createElement("td");
+    td.colSpan=colspan; td.textContent=message; tr.appendChild(td); body.appendChild(tr);
   }
-
   function estadoUI(row) {
-    if (row.conciliacion && String(row.conciliacion).toLowerCase().includes("revisar")) return {text:"Revisar conciliación", cls:"cuota-badge-revisar", key:"revisar"};
-    if (row.estado === "pagada") return {text:"Pagada", cls:"cuota-badge-pagada", key:"pagada"};
-    if (row.estado === "pendiente") return {text:"Pendiente", cls:"cuota-badge-pendiente", key:"pendiente"};
-    if (row.estado === "amortizada") return {text:"Amortizada", cls:"cuota-badge-amortizada", key:"amortizada"};
-    if (row.estado === "por_generar") return {text:"Por generar", cls:"cuota-badge-generar", key:"por_generar"};
-    return {text:"Periodo futuro", cls:"cuota-badge-futura", key:"futura"};
+    if (row.conciliacion && String(row.conciliacion).toLowerCase().includes("revisar")) return {text:"Revisar conciliación",cls:"cuota-badge-revisar",key:"revisar"};
+    if (row.estado === "pagada") return {text:"Pagada",cls:"cuota-badge-pagada",key:"pagada"};
+    if (row.estado === "pendiente") return {text:"Pendiente",cls:"cuota-badge-pendiente",key:"pendiente"};
+    if (row.estado === "amortizada") return {text:"Amortizada",cls:"cuota-badge-amortizada",key:"amortizada"};
+    if (row.estado === "por_generar") return {text:"Por generar",cls:"cuota-badge-generar",key:"por_generar"};
+    return {text:"Periodo futuro",cls:"cuota-badge-futura",key:"futura"};
   }
-
-  function fillPeriods() {
-    const selected = period.value;
-    const periods = [...new Set(cache.map(r => `${r.periodo_anio}-${String(r.periodo_mes).padStart(2,"0")}`))].sort().reverse();
-    period.replaceChildren();
-    const all = document.createElement("option"); all.value = "todos"; all.textContent = "Todos los periodos"; period.appendChild(all);
-    periods.forEach(key => {
-      const [year, month] = key.split("-");
-      const option = document.createElement("option"); option.value = key; option.textContent = `${month}/${year}`; period.appendChild(option);
-    });
-    period.value = periods.includes(selected) ? selected : "todos";
+  function tipoCuota(row) { return cuotaTypes.get(row.cuota_id) || "ordinaria"; }
+  function fillFilters() {
+    const selected=period.value, selectedReceipt=receiptPeriod.value;
+    const keys=[...new Set(cache.map(r=>periodKey(r.periodo_anio,r.periodo_mes)).filter(Boolean))].sort().reverse();
+    period.replaceChildren(); const all=document.createElement("option"); all.value="todos"; all.textContent="Todos"; period.appendChild(all);
+    keys.forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=monthLabel(k);period.appendChild(o);});
+    period.value=keys.includes(selected)?selected:"todos";
+    const rkeys=[...new Set(adjustments.map(r=>receiptKey(r.fecha_pago)).filter(Boolean))].sort().reverse();
+    receiptPeriod.replaceChildren(); const ra=document.createElement("option");ra.value="todos";ra.textContent="Todos";receiptPeriod.appendChild(ra);
+    rkeys.forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=monthLabel(k);receiptPeriod.appendChild(o);});
+    receiptPeriod.value=rkeys.includes(selectedReceipt)?selectedReceipt:"todos";
   }
-
-  function filteredRows() {
-    const q = norm(search.value.trim());
-    const st = status.value;
-    const per = period.value;
-    return cache.filter(r => {
-      const state = estadoUI(r).key;
-      const periodKey = `${r.periodo_anio}-${String(r.periodo_mes).padStart(2,"0")}`;
-      const haystack = [r.privada,r.casa,r.residente,r.descripcion,r.folios_activos,r.obligacion_id,r.conciliacion,r.estado].map(norm).join(" ");
-      return (st === "todos" || state === st) && (per === "todos" || periodKey === per) && (!q || haystack.includes(q));
-    });
+  function searchMatches(row, fields) { const q=norm(search.value.trim()); return !q || fields.map(k=>row[k]).map(norm).join(" ").includes(q); }
+  function filteredObligations(type) {
+    const st=status.value, per=period.value;
+    return cache.filter(r=>tipoCuota(r)===type && (st==="todos"||estadoUI(r).key===st) && (per==="todos"||periodKey(r.periodo_anio,r.periodo_mes)===per) && searchMatches(r,["privada","casa","residente","descripcion","folios_activos","obligacion_id","conciliacion","estado"]));
   }
-
+  function filteredAdjustments() {
+    const rp=receiptPeriod.value;
+    return adjustments.filter(r=>(rp==="todos"||receiptKey(r.fecha_pago)===rp) && searchMatches(r,["privada","casa","residente","concepto","folio","metodo_pago","referencia","observaciones"]));
+  }
+  function addCell(tr,value) { const td=document.createElement("td");td.textContent=val(value);tr.appendChild(td); }
+  function renderObligations(type,body) {
+    const rows=filteredObligations(type); body.replaceChildren();
+    if(!rows.length){setMessage(body,"No hay registros que coincidan con los filtros.",12);return rows;}
+    rows.forEach(r=>{
+      const tr=document.createElement("tr");
+      [r.privada,r.casa,r.residente,labelPeriod(r),r.descripcion,r.estado==="amortizada"?"—":money(r.monto)].forEach(v=>addCell(tr,v));
+      const td=document.createElement("td"),badge=document.createElement("span"),st=estadoUI(r);badge.className=`cuota-badge ${st.cls}`;badge.textContent=st.text;td.appendChild(badge);tr.appendChild(td);
+      [money(Number(r.monto_pagado_activo||0)),date(r.fecha_pago),r.folios_activos,r.conciliacion||(r.estado==="por_generar"?"Sin obligación registrada; no contabilizar como adeudo":r.estado==="futura"?"Periodo futuro; no es adeudo actual":"—")].forEach(v=>addCell(tr,v));
+      const action=document.createElement("td");
+      if(window.puedeOperarTesoreria===true && r.obligacion_id && r.estado==="pendiente"){
+        const btn=document.createElement("button");btn.type="button";btn.className="btnEliminarObligacion";btn.textContent="Eliminar";btn.title="Archivar y retirar esta obligación pendiente";btn.style.cssText="background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;border-radius:7px;padding:7px 10px;font-weight:700;cursor:pointer;white-space:nowrap";btn.addEventListener("click",()=>solicitarEliminacion(r,btn));action.appendChild(btn);
+      } else action.textContent="—";
+      tr.appendChild(action);body.appendChild(tr);
+    }); return rows;
+  }
+  function renderAdjustments() {
+    const rows=filteredAdjustments();bodies.ajustes.replaceChildren();
+    if(!rows.length){setMessage(bodies.ajustes,"No hay ajustes o diferencias que coincidan con los filtros.",9);return rows;}
+    rows.forEach(r=>{const tr=document.createElement("tr");[r.privada,r.casa,r.residente,r.concepto,money(r.monto),date(r.fecha_pago),r.folio,r.metodo_pago,r.referencia].forEach(v=>addCell(tr,v));bodies.ajustes.appendChild(tr);});return rows;
+  }
   function render() {
-    const rows = filteredRows();
-    tbody.replaceChildren();
-    if (!rows.length) setMessage(cache.length ? "No hay registros que coincidan con los filtros." : "No hay obligaciones ni periodos por mostrar.");
-    else rows.forEach(r => {
-      const tr = document.createElement("tr");
-      const add = value => { const td=document.createElement("td"); td.textContent=val(value); tr.appendChild(td); };
-      add(r.privada); add(r.casa); add(r.residente); add(labelPeriod(r)); add(r.descripcion); add(r.estado === "amortizada" ? "—" : money(r.monto));
-      const tdState = document.createElement("td"); const badge = document.createElement("span"); const st = estadoUI(r); badge.className=`cuota-badge ${st.cls}`; badge.textContent=st.text; tdState.appendChild(badge); tr.appendChild(tdState);
-      add(money(Number(r.monto_pagado_activo || 0))); add(date(r.fecha_pago)); add(r.folios_activos); add(r.conciliacion || (r.estado === "por_generar" ? "Sin obligación registrada; no contabilizar como adeudo" : r.estado === "futura" ? "Periodo futuro; no es adeudo actual" : "—"));
-      const tdAction = document.createElement("td");
-     
-        if (
-            window.puedeOperarTesoreria === true &&
-            r.obligacion_id &&
-            r.estado === "pendiente"
-        ) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btnEliminarObligacion";
-        btn.textContent = "Eliminar";
-        btn.title = "Archivar y retirar esta obligación pendiente";
-        btn.style.cssText = "background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;border-radius:7px;padding:7px 10px;font-weight:700;cursor:pointer;white-space:nowrap";
-        btn.addEventListener("click", () => solicitarEliminacion(r, btn));
-        tdAction.appendChild(btn);
-      } else {
-        tdAction.textContent = "—";
-      }
-      tr.appendChild(tdAction);
-      tbody.appendChild(tr);
-    });
-    const generated = rows.filter(r => r.obligacion_id);
-    const paid = generated.filter(r => r.estado === "pagada").length;
-    const pendingRows = generated.filter(r => r.estado === "pendiente");
-    const pending = pendingRows.length;
-    const startedMissing = rows.filter(r => !r.obligacion_id && r.estado === "por_generar").length;
-    const futureMissing = rows.filter(r => !r.obligacion_id && r.estado === "futura").length;
-    const review = rows.filter(r => estadoUI(r).key === "revisar").length;
-    const totalDue = pendingRows.reduce((a,r) => a + Math.max(0,Number(r.monto || 0)-Number(r.monto_pagado_activo || 0)),0);
-    const totalPaid = generated.reduce((a,r) => a + Math.max(0,Number(r.monto_pagado_activo || 0)),0);
+    const ordinary=renderObligations("ordinaria",bodies.ordinaria);
+    const extraordinary=renderObligations("extraordinaria",bodies.extraordinaria);
+    const extra=renderAdjustments();
+    const paidAmount=rows=>rows.reduce((a,r)=>a+Math.max(0,Number(r.monto_pagado_activo||0)),0);
+    const ordinaryTotal=paidAmount(ordinary), extraordinaryTotal=paidAmount(extraordinary);
+    const adjustmentsTotal=extra.reduce((a,r)=>a+(String(r.estatus||"").toLowerCase()==="activo"?Math.max(0,Number(r.monto||0)):0),0);
+    const allRows=[...ordinary,...extraordinary], generated=allRows.filter(r=>r.obligacion_id);
+    const pending=generated.filter(r=>r.estado==="pendiente"), review=allRows.filter(r=>estadoUI(r).key==="revisar").length;
+    const due=pending.reduce((a,r)=>a+Math.max(0,Number(r.monto||0)-Number(r.monto_pagado_activo||0)),0);
+    const started=allRows.filter(r=>!r.obligacion_id&&r.estado==="por_generar").length;
+    const future=allRows.filter(r=>!r.obligacion_id&&r.estado==="futura").length;
     summary.replaceChildren();
-    const kpis = [
-      ["Importe pagado activo", money(totalPaid)],
-      ["Obligaciones pagadas", paid],
-      ["Obligaciones pendientes", pending],
-      ["Importe pendiente registrado", money(totalDue)],
-      ["Requieren conciliación", review],
-      ["Periodos iniciados sin obligación", startedMissing],
-      ["Periodos futuros por generar", futureMissing]
-    ];
-    kpis.forEach(([label,value]) => { const div=document.createElement("div"); div.className="cuota-kpi"; const span=document.createElement("span"); span.textContent=label; const strong=document.createElement("strong"); strong.textContent=String(value); div.append(span,strong); summary.appendChild(div); });
+    [["Cuotas ordinarias pagadas",money(ordinaryTotal)],["Cuotas extraordinarias pagadas",money(extraordinaryTotal)],["Ajustes y diferencias recibidos",money(adjustmentsTotal)],["Total",money(ordinaryTotal+extraordinaryTotal+adjustmentsTotal)],["Obligaciones pendientes",pending.length],["Importe pendiente registrado",money(due)],["Requieren conciliación",review],["Periodos iniciados sin obligación",started],["Periodos futuros por generar",future]].forEach(([label,value],i)=>{const d=document.createElement("div");d.className="cuota-kpi";const l=document.createElement("span"),v=document.createElement("strong");l.textContent=label;v.textContent=value;if(i===3){d.style.borderColor="#d8c1c9";d.style.background="#fff8fa";}d.append(l,v);summary.appendChild(d);});
   }
-
-  async function solicitarEliminacion(row, button) {
-    const periodo = labelPeriod(row);
-    const inmueble = `${row.privada || ""}-${row.casa || ""}`;
-    const motivo = window.prompt(`Vas a eliminar y archivar la obligación pendiente de ${inmueble}, periodo ${periodo}.\n\nEscribe el motivo para la trazabilidad (mínimo 5 caracteres):`, "Obligación registrada por error; pendiente de conciliación");
-    if (motivo === null) return;
-    if (motivo.trim().length < 5) {
-      alert("Escribe un motivo de al menos 5 caracteres.");
-      return;
-    }
-    const confirmar = window.confirm(`¿Confirmas eliminar la obligación de ${inmueble} correspondiente a ${periodo}?\n\nSe archivará una copia para trazabilidad. Esta acción no se puede deshacer desde esta pantalla.`);
-    if (!confirmar) return;
-    button.disabled = true;
-    button.textContent = "Procesando…";
-    try {
-      const { data, error } = await supabaseClient.rpc("eliminar_obligacion_tesoreria", {
-        p_obligacion_id: row.obligacion_id,
-        p_motivo: motivo.trim()
-      });
-      if (error) throw error;
-      alert("La obligación fue archivada y retirada del concentrado activo.");
-      await load();
-    } catch (error) {
-      console.error("Error eliminando obligación:", error);
-      alert(error?.message || "No fue posible eliminar la obligación. Verifica los permisos y el historial de pagos asociado.");
-      button.disabled = false;
-      button.textContent = "Eliminar";
-    }
+  async function solicitarEliminacion(row,button) {
+    const periodo=labelPeriod(row),inmueble=`${row.privada||""}-${row.casa||""}`;
+    const motivo=window.prompt(`Vas a eliminar y archivar la obligación pendiente de ${inmueble}, periodo ${periodo}.\n\nEscribe el motivo para la trazabilidad (mínimo 5 caracteres):`,"Obligación registrada por error; pendiente de conciliación");
+    if(motivo===null)return;if(motivo.trim().length<5){alert("Escribe un motivo de al menos 5 caracteres.");return;}
+    if(!window.confirm(`¿Confirmas eliminar la obligación de ${inmueble} correspondiente a ${periodo}?\n\nSe archivará una copia para trazabilidad. Esta acción no se puede deshacer desde esta pantalla.`))return;
+    button.disabled=true;button.textContent="Procesando…";
+    try{const {error}=await supabaseClient.rpc("eliminar_obligacion_tesoreria",{p_obligacion_id:row.obligacion_id,p_motivo:motivo.trim()});if(error)throw error;alert("La obligación fue archivada y retirada del concentrado activo.");await load();}
+    catch(error){console.error("Error eliminando obligación:",error);alert(error?.message||"No fue posible eliminar la obligación. Verifica los permisos y el historial de pagos asociado.");button.disabled=false;button.textContent="Eliminar";}
   }
-
   async function load() {
-    if (loading) return;
-    loading = true; summary.textContent = "Consultando concentrado…"; setMessage("Cargando…");
+    if(loading)return;loading=true;summary.textContent="Consultando concentrado…";
+    Object.values(bodies).forEach((b,i)=>setMessage(b,"Cargando…",i===2?9:12));
     try {
-      const {data,error} = await supabaseClient.rpc("consultar_cuotas_residentes_tesoreria");
-      if (error) throw error;
-      cache = Array.isArray(data) ? data : [];
-      fillPeriods(); render();
-    } catch (error) {
-      console.error("Error consultando cuotas de residentes:", error);
-      cache = []; summary.textContent = "No fue posible cargar el concentrado.";
-      setMessage(error?.message || "Ocurrió un error al consultar las cuotas.");
-    } finally { loading = false; }
+      const [obligationsResult,paymentsResult,cuotasResult]=await Promise.all([
+        supabaseClient.rpc("consultar_cuotas_residentes_tesoreria"),
+        supabaseClient.rpc("consultar_pagos_tesoreria"),
+        supabaseClient.from("cuotas").select("id,tipo")
+      ]);
+      if(obligationsResult.error)throw obligationsResult.error;
+      if(paymentsResult.error)throw paymentsResult.error;
+      if(cuotasResult.error)throw cuotasResult.error;
+      cache=Array.isArray(obligationsResult.data)?obligationsResult.data:[];
+      cuotaTypes=new Map((cuotasResult.data||[]).map(c=>[c.id,String(c.tipo||"ordinaria").toLowerCase()]));
+      // Los pagos independientes se identifican por no tener periodo ni obligaciones vinculadas.
+      adjustments=(Array.isArray(paymentsResult.data)?paymentsResult.data:[]).filter(p=>p.periodo_mes==null&&p.periodo_anio==null&&(!Array.isArray(p.obligaciones)||p.obligaciones.length===0));
+      fillFilters();render();
+    } catch(error){console.error("Error consultando cuotas de residentes:",error);cache=[];adjustments=[];summary.textContent="No fue posible cargar el concentrado.";Object.values(bodies).forEach((b,i)=>setMessage(b,error?.message||"Ocurrió un error al consultar la información.",i===2?9:12));}
+    finally{loading=false;}
   }
-
-  window.abrirCuotasResidentes = async function() { modal.style.display="flex"; await load(); };
-  openButton?.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); window.abrirCuotasResidentes(); } });
-  document.getElementById("btnCerrarCuotasResidentes")?.addEventListener("click", () => modal.style.display="none");
-  document.getElementById("btnActualizarCuotasResidentes")?.addEventListener("click", load);
-  search?.addEventListener("input", render); status?.addEventListener("change", render); period?.addEventListener("change", render);
-  modal?.addEventListener("click", event => { if (event.target === modal) modal.style.display="none"; });
-  document.addEventListener("keydown", event => { if (event.key === "Escape" && modal.style.display === "flex") modal.style.display="none"; });
-  document.getElementById("btnExportarCuotasResidentes")?.addEventListener("click", () => {
-    const rows = filteredRows();
-    const headers = ["Privada","Lote","Residente","Mes","Año","Concepto","Importe obligación","Estado","Monto pagado activo","Fecha de pago","Folios activos","Conciliación"];
-    const csvCell = value => `"${String(value ?? "").replaceAll('"','""')}"`;
-    const lines = [headers.map(csvCell).join(","), ...rows.map(r => [r.privada,r.casa,r.residente,r.periodo_mes,r.periodo_anio,r.descripcion,r.monto,estadoUI(r).text,r.monto_pagado_activo,r.fecha_pago,r.folios_activos,r.conciliacion].map(csvCell).join(","))];
-    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type:"text/csv;charset=utf-8;"});
-    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=url; a.download="cuotas_residentes_sigvic.csv"; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  window.abrirCuotasResidentes=async function(){modal.style.display="flex";await load();};
+  openButton?.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();window.abrirCuotasResidentes();}});
+  document.getElementById("btnCerrarCuotasResidentes")?.addEventListener("click",()=>modal.style.display="none");
+  document.getElementById("btnActualizarCuotasResidentes")?.addEventListener("click",load);
+  search?.addEventListener("input",render);status?.addEventListener("change",render);period?.addEventListener("change",render);receiptPeriod?.addEventListener("change",render);
+  modal?.addEventListener("click",event=>{if(event.target===modal)modal.style.display="none";});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&modal.style.display==="flex")modal.style.display="none";});
+  document.getElementById("btnExportarCuotasResidentes")?.addEventListener("click",()=>{
+    const ordinary=filteredObligations("ordinaria"),extraordinary=filteredObligations("extraordinaria"),extra=filteredAdjustments();
+    const headers=["Tipo de registro","Privada","Lote","Residente","Mes periodo","Año periodo","Concepto","Importe obligación","Estado","Monto pagado activo","Fecha pago","Folio(s) activos","Conciliación","Monto ajuste","Método de pago","Referencia","Estatus"];
+    const rows=[...ordinary.map(r=>["Cuota ordinaria",r.privada,r.casa,r.residente,r.periodo_mes,r.periodo_anio,r.descripcion,r.monto,estadoUI(r).text,r.monto_pagado_activo,r.fecha_pago,r.folios_activos,r.conciliacion,"","","",""]),...extraordinary.map(r=>["Cuota extraordinaria",r.privada,r.casa,r.residente,r.periodo_mes,r.periodo_anio,r.descripcion,r.monto,estadoUI(r).text,r.monto_pagado_activo,r.fecha_pago,r.folios_activos,r.conciliacion,"","","",""]),...extra.map(r=>["Ajuste o diferencia",r.privada,r.casa,r.residente,"","",r.concepto,"","", "",r.fecha_pago,r.folio,"",r.monto,r.metodo_pago,r.referencia,r.estatus])];
+    const cell=v=>`"${String(v??"").replaceAll('"','""')}"`;
+    const lines=[headers.map(cell).join(","),...rows.map(r=>r.map(cell).join(","))];
+    const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="cuotas_residentes_sigvic.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
   });
 })();
 </script>
-
-
 
 <div id="modalAdministrarCuotas" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;overflow:auto;padding:24px;box-sizing:border-box;align-items:flex-start;justify-content:center;">
  <div style="background:#fff;width:min(1100px,100%);margin:20px auto;padding:24px;border-radius:14px;box-shadow:0 12px 40px #0003;box-sizing:border-box;">
