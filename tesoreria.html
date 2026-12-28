@@ -5393,7 +5393,10 @@ const { data, error } =
   selector.innerHTML='<option value="">Seleccione un inmueble</option>';
   items.forEach(x=>{
    const o=document.createElement("option"); o.value=x.id;
-   o.textContent=`${lugar(x)}${x.residentes?.identificador?" · "+x.residentes.identificador:""} — ${condicion(x.condicion_inmueble)} (${x.cantidad_lotes} lote(s))`;
+   const identificador=x.residentes?.identificador||`Lote ${x.residentes?.casa||"—"}`;
+   const cantidad=Number(x.cantidad_lotes)||0;
+   const textoLotes=`${cantidad} ${cantidad===1?"lote":"lotes"}`;
+   o.textContent=`Privada ${x.residentes?.privada||"—"} · ${identificador} — ${condicion(x.condicion_inmueble)} (${textoLotes})`;
    selector.appendChild(o);
   });
   if(!items.length){selector.innerHTML='<option value="">No hay incorporaciones activas</option>';resumen.textContent="No existen inmuebles activos en el régimen para desincorporar.";}
