@@ -176,6 +176,7 @@ function toggleObra(id, elemento) {
 window.addEventListener("DOMContentLoaded", async () => {
   await protegerPagina(["administracion"]);
   await cargarTrabajadores();
+  await seleccionarTrabajadorDesdeURL();
 });
 
 // 🔥 CARGA BASE (RESPETADA)
@@ -204,6 +205,38 @@ async function cargarTrabajadores() {
   renderTrabajadores();
 
   }
+
+async function seleccionarTrabajadorDesdeURL() {
+  const params = new URLSearchParams(window.location.search);
+  const trabajadorId = params.get("trabajador_id");
+  const qrCodigo = params.get("qr");
+  const obraId = params.get("obra_id");
+  const nombre = params.get("nombre");
+
+  if (!trabajadorId && !qrCodigo && !(obraId && nombre)) return;
+
+  let trabajador = dataGlobal.find(t =>
+    (trabajadorId && String(t.id) === String(trabajadorId)) ||
+    (qrCodigo && String(t.qr_codigo) === String(qrCodigo)) ||
+    (obraId && nombre && String(t.obra_id) === String(obraId) &&
+      String(t.nombre).trim().toLocaleLowerCase("es-MX") === nombre.trim().toLocaleLowerCase("es-MX"))
+  );
+
+  if (!trabajador) {
+    const mensaje = document.getElementById("listaTrabajadores");
+    mensaje.textContent = "El trabajador recién registrado no apareció en la lista. Actualiza la página o selecciónalo manualmente.";
+    return;
+  }
+
+  // Mostrar la privada correspondiente y abrir directamente la credencial.
+  const filtro = document.getElementById("filtroPrivada");
+  filtro.value = trabajador.privada;
+  renderTrabajadores();
+  seleccionarTrabajador(trabajador);
+
+  // Llevar el foco visual al resultado generado.
+  document.getElementById("qr").scrollIntoView({ behavior: "smooth", block: "center" });
+}
 
 function seleccionarTrabajador(trabajador) {
 
