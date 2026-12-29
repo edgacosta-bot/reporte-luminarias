@@ -1,435 +1,156 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth.js"></script>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Registrar trabajador</title>
-
 <style>
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: linear-gradient(135deg, #0f172a, #1e293b);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-}
-
-.card {
-  background: #111827;
-  padding: 25px;
-  border-radius: 20px;
-  width: 90%;
-  max-width: 400px;
-}
-
-select,
-input {
-  width: 100%;
-  padding: 12px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  border: none;
-  background: #1f2937;
-  color: white;
-}
-
-button {
-  width: 100%;
-  padding: 14px;
-  border: none;
-  border-radius: 12px;
-  background: #2563eb;
-  color: white;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #d1d5db;
-}  
-
-.mensaje {
-  margin-top: 10px;
-  text-align: center;
-}
-
-.error {
-  color: #f87171;
-}
-
-.ok {
-  color: #34d399;
-}
-
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f172a,#1e293b);color:white;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.card{background:#111827;padding:25px;border-radius:20px;width:90%;max-width:400px}
+select,input{width:100%;padding:12px;margin-bottom:12px;border-radius:10px;border:none;background:#1f2937;color:white}
+button{width:100%;padding:14px;border:none;border-radius:12px;background:#2563eb;color:white;cursor:pointer;font-weight:600}
+button:disabled{opacity:.6;cursor:not-allowed}
+label{display:block;margin-bottom:6px;font-size:14px;font-weight:600;color:#d1d5db}
+.mensaje{margin-top:10px;text-align:center}
+.error{color:#f87171}.ok{color:#34d399}
+.dialogo-fondo{position:fixed;inset:0;background:rgba(2,6,23,.78);display:none;align-items:center;justify-content:center;padding:20px;z-index:1000}
+.dialogo-fondo.visible{display:flex}
+.dialogo{width:100%;max-width:390px;background:#111827;border:1px solid #334155;border-radius:18px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.dialogo h3{margin:0 0 10px;font-size:20px}
+.dialogo p{color:#cbd5e1;line-height:1.5;margin:0 0 18px}
+.dialogo .acciones{display:grid;gap:10px}
+.dialogo .secundario{background:#334155}
 </style>
-
 </head>
-
 <body>
-
 <div class="card">
-
   <h2>Registrar trabajador</h2>
+  <select id="obra"><option value="">Cargando obras aprobadas...</option></select>
+  <input type="text" id="nombre" placeholder="Nombre del trabajador">
+  <label for="fecha_inicio">Inicio de vigencia</label>
+  <input type="date" id="fecha_inicio">
+  <label for="fecha_fin">Fin de vigencia</label>
+  <input type="date" id="fecha_fin">
+  <button id="btnRegistrar">Registrar</button>
+  <div id="mensaje" class="mensaje" aria-live="polite"></div>
+</div>
 
-  <select id="obra">
-    <option value="">
-      Cargando obras aprobadas...
-    </option>
-  </select>
-
-  <input
-    type="text"
-    id="nombre"
-    placeholder="Nombre del trabajador"
-  >
-
- <label for="fecha_inicio">
-  Inicio de vigencia
-</label>
-
-<input
-  type="date"
-  id="fecha_inicio"
->
-
-<label for="fecha_fin">
-  Fin de vigencia
-</label>
-
-<input
-  type="date"
-  id="fecha_fin"
->
-
-  <button id="btnRegistrar">
-    Registrar
-  </button>
-
-  <div
-    id="mensaje"
-    class="mensaje">
+<div class="dialogo-fondo" id="dialogoExito" role="dialog" aria-modal="true" aria-labelledby="tituloDialogo">
+  <div class="dialogo">
+    <h3 id="tituloDialogo">Trabajador registrado</h3>
+    <p id="textoDialogo">El registro se realizó correctamente. ¿Deseas generar ahora su código QR de acceso?</p>
+    <div class="acciones">
+      <button id="btnCrearQR">Crear código QR</button>
+      <button id="btnFinalizar" class="secundario">Entendido, finalizar</button>
+    </div>
   </div>
-
 </div>
 
 <script>
+let trabajadorRegistrado = null;
 
-// ==========================================================
-// CONTROL DE ACCESO
-// ==========================================================
+window.addEventListener("DOMContentLoaded", async () => {
+  try { await protegerPagina(["admin","administracion"]); }
+  catch(e) { console.warn("Auth no bloqueante", e); }
+  await cargarObras();
+});
 
-window.addEventListener(
-  "DOMContentLoaded",
-  async () => {
-
-    try {
-
-      await protegerPagina([
-        "admin",
-        "administracion"
-      ]);
-
-    } catch (e) {
-
-      console.warn(
-        "Auth no bloqueante"
-      );
-
-    }
-
-    await cargarObras();
-
+async function cargarObras(){
+  const select=document.getElementById("obra");
+  try{
+    const {data,error}=await supabaseClient.rpc("obtener_obras_trabajadores");
+    if(error) throw error;
+    if(!data||data.length===0){select.innerHTML="<option value=''>No hay obras aprobadas</option>";return;}
+    select.innerHTML='<option value="">Selecciona obra</option>';
+    data.forEach(obra=>{
+      const option=document.createElement("option");
+      option.value=obra.obra_id;
+      option.textContent=`Privada ${obra.privada} - Lote ${obra.casa}`;
+      select.appendChild(option);
+    });
+  }catch(error){
+    console.error("Error cargando obras:",error);
+    select.innerHTML="<option value=''>Error cargando obras</option>";
   }
-);
-
-
-// ==========================================================
-// CARGAR OBRAS APROBADAS
-// ==========================================================
-
-async function cargarObras() {
-
-  const select =
-    document.getElementById("obra");
-
-  try {
-
-    const {
-      data,
-      error
-    } =
-      await supabaseClient.rpc(
-        "obtener_obras_trabajadores"
-      );
-
-    if (error) {
-      throw error;
-    }
-
-    if (
-      !data ||
-      data.length === 0
-    ) {
-
-      select.innerHTML =
-        "<option>" +
-        "No hay obras aprobadas" +
-        "</option>";
-
-      return;
-
-    }
-
-    select.innerHTML =
-      '<option value="">' +
-      "Selecciona obra" +
-      "</option>";
-
-    data.forEach(
-      obra => {
-
-        const option =
-          document.createElement(
-            "option"
-          );
-
-        option.value =
-          obra.obra_id;
-
-        option.textContent =
-          `Privada ${obra.privada} - Lote ${obra.casa}`;
-
-        select.appendChild(option);
-
-      }
-    );
-
-  } catch (error) {
-
-    console.error(
-      "Error cargando obras:",
-      error
-    );
-
-    select.innerHTML =
-      "<option>" +
-      "Error cargando obras" +
-      "</option>";
-
-  }
-
 }
 
+document.getElementById("btnRegistrar").addEventListener("click",registrar);
 
-// ==========================================================
-// REGISTRAR TRABAJADOR
-// ==========================================================
+async function registrar(){
+  const mensaje=document.getElementById("mensaje");
+  const btn=document.getElementById("btnRegistrar");
+  mensaje.className="mensaje";mensaje.textContent="";
+  btn.disabled=true;btn.textContent="Registrando...";
+  try{
+    const obra_id=document.getElementById("obra").value;
+    const nombre=document.getElementById("nombre").value.trim();
+    const fecha_inicio=document.getElementById("fecha_inicio").value;
+    const fecha_fin=document.getElementById("fecha_fin").value;
+    if(!obra_id||!nombre) throw new Error("Selecciona una obra e ingresa el nombre del trabajador.");
+    if(fecha_inicio&&fecha_fin&&fecha_fin<fecha_inicio) throw new Error("La fecha de término no puede ser anterior a la fecha de inicio.");
 
-document
-  .getElementById(
-    "btnRegistrar"
-  )
-  .addEventListener(
-    "click",
-    registrar
-  );
+    const {data,error}=await supabaseClient.rpc("registrar_trabajador_obra",{
+      p_obra_id:obra_id,p_nombre:nombre,
+      p_fecha_inicio:fecha_inicio||null,p_fecha_fin:fecha_fin||null
+    });
+    if(error) throw error;
+    if(!data||data.ok!==true) throw new Error(data?.mensaje||"No fue posible registrar al trabajador.");
 
+    trabajadorRegistrado={obra_id,nombre,resultado:data};
+    mensaje.innerHTML="<b>✓ Trabajador registrado correctamente.</b>";
+    mensaje.classList.add("ok");
 
-async function registrar() {
-
-  const mensaje =
-    document.getElementById(
-      "mensaje"
-    );
-
-  const btn =
-    document.getElementById(
-      "btnRegistrar"
-    );
-
-
-  mensaje.className =
-    "mensaje";
-
-  mensaje.innerText = "";
-
-  btn.disabled = true;
-
-  btn.innerText =
-    "Registrando...";
-
-
-  try {
-
-    const obra_id =
-      document
-        .getElementById("obra")
-        .value;
-
-    const nombre =
-      document
-        .getElementById("nombre")
-        .value
-        .trim();
-
-    const fecha_inicio =
-      document
-        .getElementById("fecha_inicio")
-        .value;
-
-    const fecha_fin =
-      document
-        .getElementById("fecha_fin")
-        .value;
-
-
-    // ------------------------------------------------------
-    // VALIDACIÓN BÁSICA DE CAPTURA
-    // ------------------------------------------------------
-
-    if (
-      !obra_id ||
-      !nombre
-    ) {
-
-      throw new Error(
-        "Completa todos los campos"
-      );
-
-    }
-
-
-    // ------------------------------------------------------
-    // REGISTRO CENTRALIZADO EN BACKEND
-    // ------------------------------------------------------
-
-    const {
-      data,
-      error
-    } =
-      await supabaseClient.rpc(
-        "registrar_trabajador_obra",
-        {
-          p_obra_id:
-            obra_id,
-
-          p_nombre:
-            nombre,
-
-          p_fecha_inicio:
-            fecha_inicio || null,
-
-          p_fecha_fin:
-            fecha_fin || null
-        }
-      );
-
-
-    if (error) {
-      throw error;
-    }
-
-
-    // ------------------------------------------------------
-    // RESPUESTA DEL BACKEND
-    // ------------------------------------------------------
-
-    if (
-      !data ||
-      data.ok !== true
-    ) {
-
-      throw new Error(
-        data?.mensaje ||
-        "No fue posible registrar al trabajador."
-      );
-
-    }
-
-
-    // ------------------------------------------------------
-    // ÉXITO
-    // ------------------------------------------------------
-
-    mensaje.innerHTML = `
-      <b>✅ Trabajador registrado</b>
-      <br><br>
-      Ya puedes generar su código QR.
-    `;
-
-    mensaje.classList.add(
-      "ok"
-    );
-
-
-    // ------------------------------------------------------
-    // LIMPIAR FORMULARIO
-    // ------------------------------------------------------
-
-    document
-      .getElementById("obra")
-      .value = "";
-
-    document
-      .getElementById("nombre")
-      .value = "";
-
-    document
-      .getElementById("fecha_inicio")
-      .value = "";
-
-    document
-      .getElementById("fecha_fin")
-      .value = "";
-
-
-  } catch (error) {
-
-    console.error(
-      "Error registrando trabajador:",
-      error
-    );
-
-    mensaje.innerText =
-      error.message ||
-      "Error al registrar trabajador.";
-
-    mensaje.classList.add(
-      "error"
-    );
-
+    document.getElementById("textoDialogo").textContent=
+      `Se registró a ${nombre}. ¿Deseas generar ahora su código QR de acceso?`;
+    document.getElementById("dialogoExito").classList.add("visible");
+    document.getElementById("btnCrearQR").focus();
+  }catch(error){
+    console.error("Error registrando trabajador:",error);
+    mensaje.textContent=error.message||"Error al registrar trabajador.";
+    mensaje.classList.add("error");
+  }finally{
+    btn.disabled=false;btn.textContent="Registrar";
   }
-
-
-  btn.disabled = false;
-
-  btn.innerText =
-    "Registrar";
-
 }
 
+function cerrarDialogo(){
+  document.getElementById("dialogoExito").classList.remove("visible");
+}
+document.getElementById("btnFinalizar").addEventListener("click",()=>{
+  cerrarDialogo();
+  limpiarFormulario();
+});
+document.getElementById("btnCrearQR").addEventListener("click",()=>{
+  if(!trabajadorRegistrado) return;
+  const {obra_id,nombre,resultado}=trabajadorRegistrado;
+  const params=new URLSearchParams();
+  // Se aprovecha el identificador devuelto por la RPC, si está disponible.
+  const trabajadorId=resultado.trabajador_id??resultado.id??resultado.trabajador?.id;
+  const qrCodigo=resultado.qr_codigo??resultado.trabajador?.qr_codigo;
+  if(trabajadorId!=null) params.set("trabajador_id",String(trabajadorId));
+  else if(qrCodigo) params.set("qr",String(qrCodigo));
+  else{
+    // El formulario de QR intentará localizar el alta reciente por obra y nombre.
+    params.set("obra_id",String(obra_id));
+    params.set("nombre",nombre);
+  }
+  window.location.href=`trabajador_qr.html?${params.toString()}`;
+});
+function limpiarFormulario(){
+  document.getElementById("obra").value="";
+  document.getElementById("nombre").value="";
+  document.getElementById("fecha_inicio").value="";
+  document.getElementById("fecha_fin").value="";
+}
+document.getElementById("dialogoExito").addEventListener("click",e=>{
+  if(e.target.id==="dialogoExito") cerrarDialogo();
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") cerrarDialogo();
+});
 </script>
-
 </body>
 </html>
