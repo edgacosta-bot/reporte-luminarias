@@ -4944,13 +4944,22 @@ const { data, error } =
     receiptPeriod.value=rkeys.includes(selectedReceipt)?selectedReceipt:"todos";
   }
   function searchMatches(row, fields) { const q=norm(search.value.trim()); return !q || fields.map(k=>row[k]).map(norm).join(" ").includes(q); }
+  // Orden alfanumérico natural: I-13 debe aparecer antes que I-100.
+  const locationCollator = new Intl.Collator("es-MX", { numeric: true, sensitivity: "base" });
+  function compareLocation(a, b) {
+    const privateCompare = locationCollator.compare(String(a.privada ?? ""), String(b.privada ?? ""));
+    if (privateCompare) return privateCompare;
+    return locationCollator.compare(String(a.casa ?? ""), String(b.casa ?? ""));
+  }
   function filteredObligations(type) {
     const st=status.value, per=period.value;
-    return cache.filter(r=>tipoCuota(r)===type && (st==="todos"||estadoUI(r).key===st) && (per==="todos"||periodKey(r.periodo_anio,r.periodo_mes)===per) && searchMatches(r,["privada","casa","residente","descripcion","folios_activos","obligacion_id","conciliacion","estado"]));
+    return cache.filter(r=>tipoCuota(r)===type && (st==="todos"||estadoUI(r).key===st) && (per==="todos"||periodKey(r.periodo_anio,r.periodo_mes)===per) && searchMatches(r,["privada","casa","residente","descripcion","folios_activos","obligacion_id","conciliacion","estado"]))
+      .sort((a,b)=>compareLocation(a,b) || Number(a.periodo_anio||0)-Number(b.periodo_anio||0) || Number(a.periodo_mes||0)-Number(b.periodo_mes||0));
   }
   function filteredAdjustments() {
     const rp=receiptPeriod.value;
-    return adjustments.filter(r=>(rp==="todos"||receiptKey(r.fecha_pago)===rp) && searchMatches(r,["privada","casa","residente","concepto","folio","metodo_pago","referencia","observaciones"]));
+    return adjustments.filter(r=>(rp==="todos"||receiptKey(r.fecha_pago)===rp) && searchMatches(r,["privada","casa","residente","concepto","folio","metodo_pago","referencia","observaciones"]))
+      .sort((a,b)=>compareLocation(a,b) || String(b.fecha_pago||"").localeCompare(String(a.fecha_pago||"")) || Number(a.folio||0)-Number(b.folio||0));
   }
   function addCell(tr,value) { const td=document.createElement("td");td.textContent=val(value);tr.appendChild(td); }
   function renderObligations(type,body) {
