@@ -731,6 +731,97 @@ body {
     color: #ffffff;
 }
 
+
+/* ==========================================================
+   MODAL DE SUPLENCIA ADMINISTRATIVA
+   ========================================================== */
+.modal-suplencia {
+    width: min(92vw, 480px);
+    border: 0;
+    border-radius: 14px;
+    padding: 0;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .25);
+}
+
+.modal-suplencia::backdrop {
+    background: rgba(17, 24, 39, .55);
+}
+
+.modal-suplencia-contenido {
+    padding: 22px;
+}
+
+.modal-suplencia h2 {
+    margin: 0 0 8px;
+    color: #263244;
+    font-size: 19px;
+}
+
+.modal-suplencia p {
+    margin: 0 0 14px;
+    color: #596579;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.modal-suplencia label {
+    display: block;
+    margin-bottom: 7px;
+    color: #374151;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.modal-suplencia textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 105px;
+    resize: vertical;
+    padding: 11px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+}
+
+.modal-suplencia textarea:focus {
+    outline: 2px solid rgba(153, 27, 63, .2);
+    border-color: var(--vino);
+}
+
+.modal-suplencia-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 15px;
+}
+
+.btn-suplencia-cancelar,
+.btn-suplencia-confirmar {
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-suplencia-cancelar {
+    background: #eef0f3;
+    color: #374151;
+}
+
+.btn-suplencia-confirmar {
+    background: var(--vino);
+    color: #fff;
+}
+
+.btn-suplencia-confirmar:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
 </style>
 
 </head>
@@ -902,6 +993,30 @@ body {
 </section>
 
 
+<dialog id="modalSuplencia" class="modal-suplencia">
+    <form id="formSuplencia" class="modal-suplencia-contenido">
+        <h2>Registrar VoBo en suplencia</h2>
+        <p id="modalSuplenciaCargo"></p>
+        <label for="motivoSuplencia">Motivo de la suplencia</label>
+        <textarea
+            id="motivoSuplencia"
+            name="motivo"
+            minlength="10"
+            maxlength="1000"
+            required
+            placeholder="Indique por qué se registra el VoBo en suplencia..."
+        ></textarea>
+        <div class="modal-suplencia-acciones">
+            <button type="button" class="btn-suplencia-cancelar" onclick="cerrarModalSuplencia()">
+                Cancelar
+            </button>
+            <button type="submit" id="btnConfirmarSuplencia" class="btn-suplencia-confirmar">
+                Confirmar suplencia
+            </button>
+        </div>
+    </form>
+</dialog>
+
 <div id="toast"></div>
 
 
@@ -916,6 +1031,11 @@ let voboActual = null;
 ========================================================= */
 
 window.addEventListener("DOMContentLoaded", async () => {
+
+  document.getElementById("formSuplencia").addEventListener(
+    "submit",
+    confirmarSuplencia
+  );
 
   await protegerPagina([
     "admin",
@@ -1767,6 +1887,22 @@ function pintarObra(obra, vobos, residente) {
           : ""
         }
 
+        ${
+          window.esAdministracion === true &&
+          v.estado === "PENDIENTE"
+            ? `
+              <button
+                class="btn-vobo"
+                type="button"
+                onclick="abrirModalSuplencia('${v.cargo_id}')"
+              >
+                <span aria-hidden="true">✓</span>
+                Registrar VoBo en suplencia
+              </button>
+            `
+            : ""
+        }
+
       </div>
 
     `;
@@ -1808,6 +1944,78 @@ function pintarObra(obra, vobos, residente) {
 /* =========================================================
    REGISTRAR DECISIÓN
 ========================================================= */
+
+let cargoSuplenciaSeleccionado = null;
+
+function abrirModalSuplencia(cargoId) {
+
+  if (window.esAdministracion !== true) {
+    mostrarToast("No tienes autorización para registrar suplencias.", true);
+    return;
+  }
+
+  cargoSuplenciaSeleccionado = cargoId;
+
+  document.getElementById("modalSuplenciaCargo").textContent =
+    "Se registrará el VoBo pendiente del cargo seleccionado.";
+
+  document.getElementById("motivoSuplencia").value = "";
+  document.getElementById("modalSuplencia").showModal();
+  document.getElementById("motivoSuplencia").focus();
+}
+
+function cerrarModalSuplencia() {
+  document.getElementById("modalSuplencia").close();
+  cargoSuplenciaSeleccionado = null;
+}
+
+async function confirmarSuplencia(event) {
+
+  event.preventDefault();
+
+  if (window.esAdministracion !== true || !cargoSuplenciaSeleccionado) {
+    mostrarToast("No fue posible validar la suplencia.", true);
+    return;
+  }
+
+  const motivo = document.getElementById("motivoSuplencia").value.trim();
+
+  if (motivo.length < 10) {
+    mostrarToast("Describe el motivo de la suplencia (mínimo 10 caracteres).", true);
+    return;
+  }
+
+  const boton = document.getElementById("btnConfirmarSuplencia");
+  boton.disabled = true;
+  boton.textContent = "Registrando...";
+
+  const { data, error } = await supabaseClient.rpc(
+    "registrar_vobo_obra_v2_suplencia",
+    {
+      p_obra_id: obraId,
+      p_cargo_id: cargoSuplenciaSeleccionado,
+      p_motivo: motivo
+    }
+  );
+
+  boton.disabled = false;
+  boton.textContent = "Confirmar suplencia";
+
+  if (error) {
+    console.error("Error al registrar suplencia:", error);
+    mostrarToast(error.message || "No fue posible registrar la suplencia.", true);
+    return;
+  }
+
+  if (!data?.ok) {
+    mostrarToast("La suplencia no pudo completarse.", true);
+    return;
+  }
+
+  cerrarModalSuplencia();
+  mostrarToast("VoBo registrado en suplencia correctamente.");
+  await cargarObra();
+}
 
 async function registrarDecision() {
 
